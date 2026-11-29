@@ -1,0 +1,151 @@
+local Workspace = game:GetService("Workspace")
+local Players = game:GetService("Players")
+
+local player = Players.LocalPlayer
+
+local function getTorso(char)
+	local upper = char:FindFirstChild("UpperTorso")
+	if upper then
+		return upper
+	end
+	local torso = char:FindFirstChild("Torso")
+	if torso then
+		return torso
+	end
+	return char:WaitForChild("UpperTorso", 5) or char:WaitForChild("Torso", 5)
+end
+
+local function isR15(char)
+	return char:FindFirstChild("UpperTorso") ~= nil
+end
+
+local function weld(part0, part1)
+	local constraint = Instance.new("WeldConstraint")
+	constraint.Part0 = part0
+	constraint.Part1 = part1
+	constraint.Parent = part0
+end
+
+local function spawn4109(character)
+	local torso = getTorso(character)
+	if not torso then
+		return
+	end
+
+	local old = character:FindFirstChild("4109")
+	if old then
+		old:Destroy()
+	end
+
+	local group = Instance.new("Model")
+	group.Name = "斯安维斯坦"
+	group.Parent = character
+
+	local locator = Instance.new("Part")
+	locator.Name = "定位"
+	locator.Size = Vector3.new(2, 2, 1)
+	locator.CFrame = CFrame.new(0, 0, 0) * CFrame.Angles(0, math.rad(180), 0)
+	locator.Orientation = Vector3.new(0, 180, 0)
+	locator.Transparency = 1
+	locator.Anchored = false
+	locator.CanCollide = false
+	locator.Massless = true
+	locator.Parent = group
+
+	local function createSpecialMesh(
+		name,
+		meshId,
+		partSize,
+		position,
+		rotation,
+		textureId
+	)
+		local part = Instance.new("Part")
+		part.Name = name
+		part.Size = partSize
+
+		part.CFrame =
+			CFrame.new(position) *
+			CFrame.Angles(
+				math.rad(rotation.X),
+				math.rad(rotation.Y),
+				math.rad(rotation.Z)
+			)
+
+		part.Anchored = false
+		part.CanCollide = false
+		part.Massless = true
+		part.Color = Color3.fromRGB(0, 0, 0)
+		part.Parent = group
+
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.FileMesh
+		mesh.MeshId = meshId
+		mesh.Scale = Vector3.new(1, 1, 1)
+		if textureId then
+			mesh.TextureId = textureId
+		end
+		mesh.Parent = part
+
+		return part
+	end
+
+	local part41 = createSpecialMesh(
+		"41",
+		"rbxassetid://112902760046231",
+		Vector3.new(1.549, 2, 0.2),
+		Vector3.new(0, 0, -0.44),
+		Vector3.new(180, 0, 180)
+	)
+
+	local part09 = createSpecialMesh(
+		"09",
+		"rbxassetid://121079615271845",
+		Vector3.new(0.5, 1.6, 0.1),
+		Vector3.new(0, 0.33, -0.551),
+		Vector3.new(180, 0, 180),
+		"rbxassetid://120529861739358"
+	)
+	part09.Material = Enum.Material.Metal
+
+	local light = Instance.new("MeshPart")
+	light.Name = "光"
+	light.MeshId = "rbxassetid://140712585740755"
+	light.Size = Vector3.new(1, 1, 1)
+	light.CFrame =
+		CFrame.new(0, 0.147, -0.52) *
+		CFrame.Angles(
+			math.rad(180),
+			math.rad(0),
+			math.rad(180)
+		)
+	light.Color = Color3.fromRGB(0, 0, 0)
+	light.Material = Enum.Material.Neon
+	light.Anchored = false
+	light.CanCollide = false
+	light.Massless = true
+	light.Parent = group
+
+	weld(locator, part41)
+	weld(part41, part09)
+	weld(part09, light)
+
+	group.PrimaryPart = locator
+
+	local targetCFrame = torso.CFrame
+	if isR15(character) then
+		targetCFrame = targetCFrame * CFrame.new(0, -0.145, 0)
+	end
+	group:PivotTo(targetCFrame)
+	weld(torso, locator)
+end
+
+if player.Character then
+	spawn4109(player.Character)
+end
+
+player.CharacterAdded:Connect(function(newCharacter)
+	newCharacter:WaitForChild("Humanoid")
+	task.wait(0)
+	spawn4109(newCharacter)
+end)
