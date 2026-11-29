@@ -181,7 +181,7 @@ end
 local function getLightPart()
     local char = LocalPlayer.Character
     if not char then return nil end
-    local group = char:FindFirstChild("斯安威斯坦")
+    local group = char:FindFirstChild("斯安维斯坦")
     if not group then return nil end
     return group:FindFirstChild("光")
 end
