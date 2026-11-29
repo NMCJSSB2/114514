@@ -19,7 +19,7 @@ local function getCharacter()
 end
 
 local screenGui = Instance.new("ScreenGui")
-screenGui.Name = "AfterimageGui"
+screenGui.Name = "残影"
 screenGui.ResetOnSpawn = false
 screenGui.IgnoreGuiInset = true
 screenGui.ScreenInsets = Enum.ScreenInsets.None
