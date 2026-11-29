@@ -1,0 +1,87 @@
+local player = game.Players.LocalPlayer
+local CoreGui = game:GetService("CoreGui")
+local ContentProvider = game:GetService("ContentProvider")
+
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "能量条"
+screenGui.ScreenInsets = Enum.ScreenInsets.None
+screenGui.IgnoreGuiInset = true
+screenGui.DisplayOrder = 8
+screenGui.ResetOnSpawn = false
+screenGui.Parent = CoreGui
+
+local mainImage = Instance.new("ImageLabel")
+mainImage.Name = "主"
+mainImage.Image = "rbxthumb://type=Asset&id=83005914784921&w=420&h=420"
+mainImage.AnchorPoint = Vector2.new(0.5, 0.5)
+mainImage.Position = UDim2.new(0.1, 0, 0.5, 0)
+mainImage.Size = UDim2.new(0, 200, 0, 200)
+mainImage.ZIndex = 3
+mainImage.BackgroundTransparency = 1
+mainImage.Visible = false
+mainImage.Parent = screenGui
+
+local bottomImage = Instance.new("ImageLabel")
+bottomImage.Name = "底"
+bottomImage.AnchorPoint = Vector2.new(0.5, 0.5)
+bottomImage.BackgroundColor3 = Color3.new(1, 1, 1)
+bottomImage.BackgroundTransparency = 0
+bottomImage.Position = UDim2.new(0.1, 0, 0.54, 0)
+bottomImage.Size = UDim2.new(0, 20, 0, 100)
+bottomImage.ZIndex = 1
+bottomImage.Visible = false
+bottomImage.Parent = screenGui
+
+local uiGradient = Instance.new("UIGradient")
+uiGradient.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(50, 0, 0)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(0, 0, 0))
+})
+uiGradient.Rotation = -90
+uiGradient.Parent = bottomImage
+
+local dotData = {
+    { name = "1", posY = 0.45, color = Color3.fromRGB(0, 255, 50) },
+    { name = "2", posY = 0.5,  color = Color3.fromRGB(0, 255, 100) },
+    { name = "3", posY = 0.55, color = Color3.fromRGB(0, 255, 130) },
+    { name = "4", posY = 0.61, color = Color3.fromRGB(0, 255, 160) },
+}
+
+local dots = {}
+for _, data in ipairs(dotData) do
+    local dot = Instance.new("ImageLabel")
+    dot.Name = data.name
+    dot.AnchorPoint = Vector2.new(0.5, 0.5)
+    dot.Position = UDim2.new(0.1, 0, data.posY, 0)
+    dot.Size = UDim2.new(0, 20, 0, 20)
+    dot.ZIndex = 2
+    dot.BackgroundColor3 = data.color
+    dot.BackgroundTransparency = 0
+    dot.Visible = false
+    dot.Parent = screenGui
+    table.insert(dots, dot)
+end
+
+local visualImage = Instance.new("ImageLabel")
+visualImage.Name = "视觉"
+visualImage.Image = "rbxthumb://type=Asset&id=140279148667823&w=420&h=420"
+visualImage.AnchorPoint = Vector2.new(0.5, 0.5)
+visualImage.Position = UDim2.new(0.1, 0, 0.5, 0)
+visualImage.Size = UDim2.new(0, 200, 0, 200)
+visualImage.ZIndex = 0
+visualImage.BackgroundTransparency = 1
+visualImage.Visible = false
+visualImage.ImageTransparency = 1
+visualImage.Parent = screenGui
+
+task.spawn(function()
+    pcall(function()
+        ContentProvider:PreloadAsync({ mainImage, visualImage })
+    end)
+    mainImage.Visible = true
+    bottomImage.Visible = true
+    visualImage.Visible = true
+    for _, dot in ipairs(dots) do
+        dot.Visible = true
+    end
+end)
