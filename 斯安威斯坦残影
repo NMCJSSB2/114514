@@ -1,0 +1,470 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local CoreGui = game:GetService("CoreGui")
+local TweenService = game:GetService("TweenService")
+
+local player = Players.LocalPlayer
+
+local isEnabled = false
+local activeAfterimages = {}
+
+local function getCharacter()
+	local char = player.Character
+	if char and char:FindFirstChild("Humanoid") then return char end
+	repeat
+		task.wait(0.1)
+		char = player.Character
+	until char and char:FindFirstChild("Humanoid")
+	return char
+end
+
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "AfterimageGui"
+screenGui.ResetOnSpawn = false
+screenGui.IgnoreGuiInset = true
+screenGui.ScreenInsets = Enum.ScreenInsets.None
+screenGui.SafeAreaCompatibility = Enum.SafeAreaCompatibility.None
+screenGui.Enabled = false
+screenGui.Parent = CoreGui
+
+local rigCache = nil
+local lastSignature = ""
+
+local WHITE = Color3.fromRGB(255, 255, 255)
+
+local hueStops = {0.5, 0.33, 0.62, 0.5}
+local hueIndex = 1
+local hueT = 0
+local HUE_SPEED = 0.08
+
+local function resetHue()
+	hueIndex = 1
+	hueT = -HUE_SPEED
+end
+
+local function getNextColor()
+	hueT = hueT + HUE_SPEED
+	if hueT >= 1 then
+		hueT = 0
+		hueIndex = hueIndex % #hueStops + 1
+	end
+	local nextIndex = hueIndex % #hueStops + 1
+	local h1 = hueStops[hueIndex]
+	local h2 = hueStops[nextIndex]
+	local h = h1 + (h2 - h1) * hueT
+	return Color3.fromHSV(h, 1, 1)
+end
+
+local BODY_PART_NAMES = {
+	"HumanoidRootPart", "Head", "Torso", "UpperTorso", "LowerTorso",
+	"LeftUpperArm", "RightUpperArm", "LeftLowerArm", "RightLowerArm",
+	"LeftHand", "RightHand", "LeftUpperLeg", "RightUpperLeg",
+	"LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot",
+	"Left Arm", "Right Arm", "Left Leg", "Right Leg"
+}
+
+local bodySet = {}
+for _, n in ipairs(BODY_PART_NAMES) do bodySet[n] = true end
+
+local function copyAccessories(character, rig)
+	for _, obj in ipairs(character:GetChildren()) do
+		if obj:IsA("Accessory") or obj:IsA("Hat") then
+			local ok, acc = pcall(function() return obj:Clone() end)
+			if ok and acc then
+				for _, d in ipairs(acc:GetDescendants()) do
+					if d:IsA("BasePart") then
+						d.Anchored = true
+						d.CanCollide = false
+						d.CanQuery = false
+						d.CanTouch = false
+					end
+				end
+				acc.Parent = rig
+			end
+		end
+	end
+end
+
+local function copyExtraObjects(character, rig)
+	for _, obj in ipairs(character:GetChildren()) do
+		local isBody = bodySet[obj.Name] and obj:IsA("BasePart")
+		local isClothing = obj:IsA("Shirt") or obj:IsA("Pants") or obj:IsA("Accessory") or obj:IsA("Hat")
+		local isHumanoid = obj:IsA("Humanoid")
+		local isScript = obj:IsA("Script") or obj:IsA("LocalScript")
+		local isAnimate = obj.Name == "Animate"
+
+		if not isBody and not isClothing and not isHumanoid and not isScript and not isAnimate then
+			local ok, clone = pcall(function() return obj:Clone() end)
+			if ok and clone then
+				for _, d in ipairs(clone:GetDescendants()) do
+					if d:IsA("BasePart") then
+						d.Anchored = true
+						d.CanCollide = false
+						d.CanQuery = false
+						d.CanTouch = false
+					elseif d:IsA("Script") or d:IsA("LocalScript") then
+						d:Destroy()
+					end
+				end
+				if clone:IsA("BasePart") then
+					clone.Anchored = true
+					clone.CanCollide = false
+					clone.CanQuery = false
+					clone.CanTouch = false
+				end
+				clone.Parent = rig
+			end
+		end
+	end
+end
+
+local function createRig()
+	local character = getCharacter()
+	if not character then return nil end
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if not humanoid then return nil end
+
+	local ok, desc = pcall(function() return humanoid:GetAppliedDescription() end)
+	if not ok or not desc then
+		return nil
+	end
+
+	local rigType = humanoid.RigType
+	local ok2, rig = pcall(function()
+		return Players:CreateHumanoidModelFromDescription(desc, rigType)
+	end)
+	if not ok2 or not rig then
+		return nil
+	end
+
+	rig.Name = "AfterimageRig"
+
+	for _, obj in ipairs(rig:GetDescendants()) do
+		if obj:IsA("BasePart") then
+			obj.Anchored = true
+			obj.CanCollide = false
+			obj.CanQuery = false
+			obj.CanTouch = false
+			if obj.Name == "HumanoidRootPart" then
+				obj.Transparency = 1
+			else
+				obj.Transparency = 0
+			end
+		end
+	end
+
+	for _, obj in ipairs(rig:GetDescendants()) do
+		if obj:IsA("Script") or obj:IsA("LocalScript") then
+			obj:Destroy()
+		end
+	end
+
+	local playerHead = character:FindFirstChild("Head")
+	local rigHead = rig:FindFirstChild("Head")
+	if playerHead and rigHead then
+		for _, obj in ipairs(playerHead:GetChildren()) do
+			if obj:IsA("Decal") then
+				local okd, d = pcall(function() return obj:Clone() end)
+				if okd and d then d.Parent = rigHead end
+			end
+		end
+	end
+
+	copyAccessories(character, rig)
+	copyExtraObjects(character, rig)
+
+	return rig
+end
+
+local function getCharacterSignature(character)
+	local parts = {}
+	for _, obj in ipairs(character:GetChildren()) do
+		table.insert(parts, obj.Name .. ":" .. obj.ClassName)
+	end
+	table.sort(parts)
+	return table.concat(parts, "|")
+end
+
+local function ensureRigCache()
+	local character = player.Character
+	if not character or not character:FindFirstChild("Humanoid") then
+		return false
+	end
+	local sig = getCharacterSignature(character)
+	if sig ~= lastSignature or not rigCache then
+		lastSignature = sig
+		local newRig = createRig()
+		if newRig then
+			rigCache = newRig
+			return true
+		end
+		return false
+	end
+	return true
+end
+
+local function getRelativePath(root, obj)
+	local parts = {}
+	local current = obj
+	while current and current ~= root do
+		table.insert(parts, 1, current.Name)
+		current = current.Parent
+	end
+	return parts
+end
+
+local function findByPath(root, path)
+	local current = root
+	for _, name in ipairs(path) do
+		local child = current:FindFirstChild(name)
+		if not child then return nil end
+		current = child
+	end
+	return current
+end
+
+local function alignRigToCharacter(rig, character)
+	for _, rigPart in ipairs(rig:GetDescendants()) do
+		if rigPart:IsA("BasePart") then
+			local path = getRelativePath(rig, rigPart)
+			local target = findByPath(character, path)
+			if target and target:IsA("BasePart") then
+				rigPart.CFrame = target.CFrame
+				rigPart.Color = target.Color
+				if not bodySet[rigPart.Name] then
+					rigPart.Transparency = target.Transparency
+				end
+			else
+				if not bodySet[rigPart.Name] then
+					rigPart.Transparency = 1
+				end
+			end
+		end
+	end
+
+	for _, acc in ipairs(rig:GetChildren()) do
+		if acc:IsA("Accessory") then
+			local playerAcc = character:FindFirstChild(acc.Name)
+			if playerAcc and playerAcc:IsA("Accessory") then
+				local rigHandle = acc:FindFirstChild("Handle")
+				local playerHandle = playerAcc:FindFirstChild("Handle")
+				if rigHandle and playerHandle and rigHandle:IsA("BasePart") and playerHandle:IsA("BasePart") then
+					rigHandle.CFrame = playerHandle.CFrame
+					rigHandle.Color = playerHandle.Color
+					rigHandle.Transparency = playerHandle.Transparency
+				end
+			else
+				local rigHandle = acc:FindFirstChild("Handle")
+				if rigHandle and rigHandle:IsA("BasePart") then
+					rigHandle.Transparency = 1
+				end
+			end
+		end
+	end
+end
+
+local function prepareModel(model)
+	for _, obj in ipairs(model:GetDescendants()) do
+		if obj:IsA("BasePart") then
+			obj.Anchored = true
+			obj.CanCollide = false
+			obj.CanQuery = false
+			obj.CanTouch = false
+			if bodySet[obj.Name] then
+				if obj.Name == "HumanoidRootPart" then
+					obj.Transparency = 1
+				else
+					obj.Transparency = 0
+				end
+			end
+		elseif obj:IsA("Script") or obj:IsA("LocalScript") then
+			obj:Destroy()
+		end
+	end
+end
+
+local function clearAllAfterimages()
+	for vp in pairs(activeAfterimages) do
+		if vp and vp.Parent then
+			vp:Destroy()
+		end
+	end
+	activeAfterimages = {}
+end
+
+local function spawnAfterimage()
+	if not isEnabled then return end
+	if not screenGui or not screenGui.Parent or not screenGui.Enabled then return end
+
+	if not ensureRigCache() then return end
+
+	local character = getCharacter()
+	if not character then return end
+
+	local ok, model = pcall(function() return rigCache:Clone() end)
+	if not ok or not model then
+		return
+	end
+
+	prepareModel(model)
+	alignRigToCharacter(model, character)
+
+	local viewportFrame = Instance.new("ViewportFrame")
+	viewportFrame.BackgroundTransparency = 1
+	viewportFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+	viewportFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
+	viewportFrame.Size = UDim2.new(1, 0, 1, 0)
+	viewportFrame.ZIndex = 1
+	viewportFrame.LightColor = WHITE
+	viewportFrame.ImageColor3 = getNextColor()
+	viewportFrame.ImageTransparency = 0
+	viewportFrame.Parent = screenGui
+
+	model.Parent = viewportFrame
+	viewportFrame.CurrentCamera = workspace.CurrentCamera
+
+	activeAfterimages[viewportFrame] = true
+
+	task.delay(0.9, function()
+		if not viewportFrame or not viewportFrame.Parent then
+			activeAfterimages[viewportFrame] = nil
+			return
+		end
+		local tween = TweenService:Create(
+			viewportFrame,
+			TweenInfo.new(0.1, Enum.EasingStyle.Linear),
+			{ ImageTransparency = 1 }
+		)
+		tween:Play()
+		tween.Completed:Connect(function()
+			activeAfterimages[viewportFrame] = nil
+			if viewportFrame and viewportFrame.Parent then
+				viewportFrame:Destroy()
+			end
+		end)
+	end)
+end
+
+local persistentModel = nil
+local persistentViewport = nil
+local rebuilding = false
+
+local function rebuildPersistent()
+	if rebuilding then return end
+	rebuilding = true
+
+	local character = getCharacter()
+	if not character then
+		rebuilding = false
+		return
+	end
+
+	local sig = getCharacterSignature(character)
+	if sig == lastSignature and persistentModel and persistentModel.Parent then
+		rebuilding = false
+		return
+	end
+	lastSignature = sig
+
+	local newRig = createRig()
+	if not newRig then
+		rebuilding = false
+		return
+	end
+	rigCache = newRig
+
+	local ok, model = pcall(function() return rigCache:Clone() end)
+	if not ok or not model then
+		rebuilding = false
+		return
+	end
+
+	prepareModel(model)
+
+	if persistentModel then
+		persistentModel:Destroy()
+	end
+	persistentModel = model
+
+	if persistentViewport then
+		model.Parent = persistentViewport
+	else
+		local viewportFrame = Instance.new("ViewportFrame")
+		viewportFrame.BackgroundTransparency = 1
+		viewportFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+		viewportFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
+		viewportFrame.Size = UDim2.new(1, 0, 1, 0)
+		viewportFrame.ZIndex = 1000
+		viewportFrame.LightColor = WHITE
+		viewportFrame.ImageColor3 = WHITE
+		viewportFrame.Parent = screenGui
+
+		model.Parent = viewportFrame
+		viewportFrame.CurrentCamera = workspace.CurrentCamera
+
+		persistentViewport = viewportFrame
+	end
+
+	rebuilding = false
+end
+
+local function setEnabled(state)
+	isEnabled = state == true
+	screenGui.Enabled = isEnabled
+
+	if isEnabled then
+		resetHue()
+	else
+		clearAllAfterimages()
+	end
+end
+
+_G.AfterimageSetEnabled = setEnabled
+_G.AfterimageIsEnabled = function() return isEnabled end
+
+screenGui:GetPropertyChangedSignal("Enabled"):Connect(function()
+	local enabled = screenGui.Enabled
+	if enabled ~= isEnabled then
+		isEnabled = enabled
+		if enabled then
+			resetHue()
+		else
+			clearAllAfterimages()
+		end
+	end
+end)
+
+task.spawn(function()
+	while not player.Character or not player.Character:FindFirstChild("Humanoid") do
+		task.wait(0.1)
+	end
+
+	ensureRigCache()
+	rebuildPersistent()
+
+	RunService.RenderStepped:Connect(function()
+		if not persistentViewport or not persistentViewport.Parent then return end
+
+		local char = player.Character
+		if not char or not char:FindFirstChild("Humanoid") then return end
+
+		local sig = getCharacterSignature(char)
+		if sig ~= lastSignature then
+			rebuildPersistent()
+			return
+		end
+
+		if persistentModel and persistentModel.Parent then
+			alignRigToCharacter(persistentModel, char)
+		end
+	end)
+
+	while screenGui and screenGui.Parent do
+		if isEnabled and screenGui.Enabled then
+			spawnAfterimage()
+			task.wait(0.15)
+		else
+			task.wait(0.2)
+		end
+	end
+end)
