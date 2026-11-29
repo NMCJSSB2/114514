@@ -32,7 +32,7 @@ local function spawn4109(character)
 		return
 	end
 
-	local old = character:FindFirstChild("4109")
+	local old = character:FindFirstChild("斯安维斯坦")
 	if old then
 		old:Destroy()
 	end
