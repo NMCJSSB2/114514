@@ -1,0 +1,394 @@
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local Lighting = game:GetService("Lighting")
+local SoundService = game:GetService("SoundService")
+local TweenService = game:GetService("TweenService")
+local CoreGui = game:GetService("CoreGui")
+local RunService = game:GetService("RunService")
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "开关"
+ScreenGui.Parent = CoreGui
+ScreenGui.ResetOnSpawn = false
+ScreenGui.IgnoreGuiInset = false
+ScreenGui.DisplayOrder = 9
+
+local ToggleButton = Instance.new("ImageButton")
+ToggleButton.Name = "ShadowToggleButton"
+ToggleButton.Parent = ScreenGui
+ToggleButton.Size = UDim2.new(0, 60, 0, 60)
+ToggleButton.Position = UDim2.new(1, -80, 0.5, -30)
+ToggleButton.AnchorPoint = Vector2.new(0, 0)
+ToggleButton.BackgroundTransparency = 1
+ToggleButton.BorderSizePixel = 0
+ToggleButton.AutoButtonColor = false
+ToggleButton.Image = "rbxassetid://136771252711259"
+
+local ICON_ON  = "rbxassetid://126704965850899"
+local ICON_OFF = "rbxassetid://136771252711259"
+
+local isToggled = false
+local buttonCooldown = false
+
+local SOUND_ON  = "rbxassetid://129911076758540"
+local SOUND_OFF = "rbxassetid://133535041266707"
+local SOUND_LOOP = "rbxassetid://84646462473016"
+
+local loopSound = nil
+local onSound = nil
+local lightTween = nil
+local visionTween = nil
+
+local MAX_ENERGY = 10
+local energy = MAX_ENERGY
+local energyHeartbeat = nil
+local isRecharging = false
+local forcedRecharge = false
+
+local consumedTime = 0
+local rechargedTime = 0
+
+local labelStates = { ["1"] = nil, ["2"] = nil, ["3"] = nil, ["4"] = nil }
+
+local function updateButtonIcon()
+    ToggleButton.Image = isToggled and ICON_ON or ICON_OFF
+end
+
+local function playSound(soundId, isOnSound, startTime)
+    local sound = Instance.new("Sound")
+    sound.SoundId = soundId
+    sound.Volume = 1
+    sound.Parent = SoundService
+    sound:Play()
+    if startTime then
+        sound.TimePosition = startTime
+    end
+    sound.Ended:Connect(function()
+        sound:Destroy()
+    end)
+    task.delay(5, function()
+        if sound and sound.Parent then
+            sound:Destroy()
+        end
+    end)
+    if isOnSound then
+        onSound = sound
+    end
+end
+
+local function stopOnSound()
+    if onSound and onSound.Parent then
+        onSound:Destroy()
+    end
+    onSound = nil
+end
+
+local function startLoopSound()
+    if loopSound and loopSound.Parent then
+        loopSound:Destroy()
+    end
+    loopSound = Instance.new("Sound")
+    loopSound.SoundId = SOUND_LOOP
+    loopSound.Volume = 1
+    loopSound.Looped = true
+    loopSound.Parent = SoundService
+    loopSound:Play()
+end
+
+local function stopLoopSound()
+    if loopSound and loopSound.Parent then
+        loopSound:Destroy()
+    end
+    loopSound = nil
+end
+
+local activeEffects = {}
+local greenEffect = nil
+
+local function createColorCorrection(brightness, contrast, saturation, tint, duration)
+    local cc = Instance.new("ColorCorrectionEffect")
+    cc.Name = "ToggleFlashEffect"
+    cc.Brightness = brightness
+    cc.Contrast = contrast
+    cc.Saturation = saturation
+    cc.TintColor = tint or Color3.fromRGB(255, 255, 255)
+    cc.Parent = Lighting
+
+    table.insert(activeEffects, cc)
+
+    task.delay(duration, function()
+        if cc and cc.Parent then
+            cc:Destroy()
+        end
+        for i, v in ipairs(activeEffects) do
+            if v == cc then
+                table.remove(activeEffects, i)
+                break
+            end
+        end
+    end)
+
+    return cc
+end
+
+local function clearAllEffects()
+    for _, cc in ipairs(activeEffects) do
+        if cc and cc.Parent then
+            cc:Destroy()
+        end
+    end
+    activeEffects = {}
+    if greenEffect and greenEffect.Parent then
+        greenEffect:Destroy()
+    end
+    greenEffect = nil
+end
+
+local function playGreenEffect()
+    if greenEffect and greenEffect.Parent then
+        greenEffect:Destroy()
+    end
+
+    greenEffect = Instance.new("ColorCorrectionEffect")
+    greenEffect.Name = "GreenToggleEffect"
+    greenEffect.Brightness = 0
+    greenEffect.Contrast = 0
+    greenEffect.Saturation = 0
+    greenEffect.TintColor = Color3.fromRGB(200, 255, 190)
+    greenEffect.Parent = Lighting
+
+    local tweenInfo = TweenInfo.new(2, Enum.EasingStyle.Linear, Enum.EasingDirection.Out)
+    local tween = TweenService:Create(greenEffect, tweenInfo, {
+        TintColor = Color3.fromRGB(150, 255, 140)
+    })
+    tween:Play()
+end
+
+local function setAfterimageGui(enabled)
+    local afterimageGui = CoreGui:FindFirstChild("残影")
+    if afterimageGui then
+        afterimageGui.Enabled = enabled
+    end
+end
+
+local function setEnableAnimationGui(enabled)
+    local enableAnimGui = CoreGui:FindFirstChild("启用动画")
+    if enableAnimGui then
+        enableAnimGui.Enabled = enabled
+    end
+end
+
+local function getLightPart()
+    local char = LocalPlayer.Character
+    if not char then return nil end
+    local group = char:FindFirstChild("斯安威斯坦")
+    if not group then return nil end
+    return group:FindFirstChild("光")
+end
+
+local function tweenLightColor(targetColor, duration)
+    local lightPart = getLightPart()
+    if not lightPart then return end
+    if lightTween then
+        lightTween:Cancel()
+        lightTween = nil
+    end
+    local tweenInfo = TweenInfo.new(duration, Enum.EasingStyle.Linear, Enum.EasingDirection.Out)
+    lightTween = TweenService:Create(lightPart, tweenInfo, {Color = targetColor})
+    lightTween:Play()
+end
+
+local function getEnergyGui()
+    return CoreGui:FindFirstChild("能量条")
+end
+
+local function setVisionTransparency(target)
+    local energyGui = getEnergyGui()
+    if not energyGui then return end
+    local vision = energyGui:FindFirstChild("视觉")
+    if not vision then return end
+    if visionTween then
+        visionTween:Cancel()
+        visionTween = nil
+    end
+    local tweenInfo = TweenInfo.new(0.2, Enum.EasingStyle.Linear, Enum.EasingDirection.Out)
+    visionTween = TweenService:Create(vision, tweenInfo, {ImageTransparency = target})
+    visionTween:Play()
+end
+
+local function setEnergyLabelVisible(labelName, visible)
+    if labelStates[labelName] == visible then return end
+    local energyGui = getEnergyGui()
+    if not energyGui then return end
+    local label = energyGui:FindFirstChild(labelName)
+    if label then
+        label.Visible = visible
+        labelStates[labelName] = visible
+    end
+end
+
+local function updateEnergyLabels()
+    local energyGui = getEnergyGui()
+    if not energyGui then return end
+
+    if isToggled then
+        setEnergyLabelVisible("1", consumedTime < 2.5)
+        setEnergyLabelVisible("2", consumedTime < 5)
+        setEnergyLabelVisible("3", consumedTime < 7.5)
+        setEnergyLabelVisible("4", consumedTime < 10)
+    elseif isRecharging then
+        if energy >= MAX_ENERGY then
+            setEnergyLabelVisible("1", true)
+        end
+        if energy >= 7.5 then
+            setEnergyLabelVisible("2", true)
+        end
+        if energy >= 5 then
+            setEnergyLabelVisible("3", true)
+        end
+        if energy >= 2.5 then
+            setEnergyLabelVisible("4", true)
+        end
+    else
+        setEnergyLabelVisible("1", true)
+        setEnergyLabelVisible("2", true)
+        setEnergyLabelVisible("3", true)
+        setEnergyLabelVisible("4", true)
+    end
+end
+
+local function playToggleEffect(isOpening)
+    clearAllEffects()
+
+    if isOpening then
+        createColorCorrection(10, -1, 50, Color3.fromRGB(255, 255, 255), 0.02)
+
+        task.delay(0.02, function()
+            createColorCorrection(0, 100, 5, Color3.fromRGB(255, 255, 255), 0.03)
+
+            task.delay(0.03, function()
+                playGreenEffect()
+            end)
+        end)
+    else
+        createColorCorrection(10, -1, 50, Color3.fromRGB(255, 255, 255), 0.02)
+
+        task.delay(0.02, function()
+            createColorCorrection(0, 100, 5, Color3.fromRGB(255, 255, 255), 0.02)
+        end)
+    end
+end
+
+local function stopEnergyHeartbeat()
+    if energyHeartbeat then
+        energyHeartbeat:Disconnect()
+        energyHeartbeat = nil
+    end
+end
+
+local function startEnergyHeartbeat()
+    stopEnergyHeartbeat()
+    local lastTick = tick()
+    energyHeartbeat = RunService.Heartbeat:Connect(function()
+        local now = tick()
+        local dt = now - lastTick
+        lastTick = now
+
+        if isToggled then
+            energy = energy - dt
+            consumedTime = consumedTime + dt
+            if energy <= 0 then
+                energy = 0
+                consumedTime = MAX_ENERGY
+                setEnergyLabelVisible("4", false)
+                stopEnergyHeartbeat()
+                if isToggled then
+                    isToggled = false
+                    stopOnSound()
+                    playSound(SOUND_OFF, false, 0.25)
+                    playToggleEffect(false)
+                    stopLoopSound()
+                    setAfterimageGui(false)
+                    setEnableAnimationGui(false)
+                    tweenLightColor(Color3.fromRGB(0, 0, 0), 0.5)
+                    setVisionTransparency(1)
+                    updateButtonIcon()
+                end
+                forcedRecharge = true
+                isRecharging = true
+                rechargedTime = 0
+                startEnergyHeartbeat()
+            end
+        elseif isRecharging then
+            energy = energy + dt
+            rechargedTime = rechargedTime + dt
+            if energy >= MAX_ENERGY then
+                energy = MAX_ENERGY
+                rechargedTime = MAX_ENERGY
+                isRecharging = false
+                forcedRecharge = false
+                stopEnergyHeartbeat()
+            end
+        end
+
+        updateEnergyLabels()
+    end)
+end
+
+local function turnOn()
+    if isRecharging and forcedRecharge then return end
+    if energy <= 0 then return end
+    local wasFull = (energy >= MAX_ENERGY)
+    isToggled = true
+    isRecharging = false
+    forcedRecharge = false
+    consumedTime = MAX_ENERGY - energy
+    startEnergyHeartbeat()
+    playSound(SOUND_ON, true, nil)
+    playToggleEffect(true)
+    startLoopSound()
+    setAfterimageGui(true)
+    if wasFull then
+        setEnableAnimationGui(true)
+    end
+    tweenLightColor(Color3.fromRGB(0, 255, 100), 0.5)
+    setVisionTransparency(0)
+    updateButtonIcon()
+end
+
+local function turnOff()
+    if not isToggled then return end
+    isToggled = false
+    stopOnSound()
+    playSound(SOUND_OFF, false, 0.25)
+    playToggleEffect(false)
+    stopLoopSound()
+    setAfterimageGui(false)
+    setEnableAnimationGui(false)
+    tweenLightColor(Color3.fromRGB(0, 0, 0), 0.5)
+    setVisionTransparency(1)
+    updateButtonIcon()
+    if energy < MAX_ENERGY then
+        forcedRecharge = false
+        isRecharging = true
+        rechargedTime = MAX_ENERGY - energy
+        startEnergyHeartbeat()
+    end
+end
+
+ToggleButton.MouseButton1Click:Connect(function()
+    if buttonCooldown then return end
+    buttonCooldown = true
+    task.delay(1, function() buttonCooldown = false end)
+
+    if isToggled then
+        turnOff()
+    else
+        if energy > 0 then
+            turnOn()
+        end
+    end
+end)
+
+updateButtonIcon()
+updateEnergyLabels()
