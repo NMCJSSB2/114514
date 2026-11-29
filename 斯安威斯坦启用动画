@@ -1,0 +1,234 @@
+local Players = game:GetService("Players")
+local ContentProvider = game:GetService("ContentProvider")
+local RunService = game:GetService("RunService")
+local player = Players.LocalPlayer
+
+local IMAGE_IDS = {
+    "119224024990019",
+    "126927032717161",
+    "122082894938221",
+    "93871804370140",
+    "90037800402999",
+    "79388732226621",
+    "112053371081863",
+    "104878937554267",
+    "70588110321062",
+    "118720322317647",
+    "97548450174934",
+    "117168821203962",
+    "74376835799649",
+    "132547599432395",
+    "128950883521031",
+    "119432220533461",
+    "101831993970855",
+    "85855857973981",
+    "91642689552687",
+    "85042910119954",
+    "80777776082432",
+    "125888031153003",
+    "123334818557703",
+    "139844613492738",
+    "115278532967083",
+    "103296567261515",
+    "123334818557703",
+}
+
+local FRAME_TIME = 0.04
+
+local coreGui
+local ok = pcall(function()
+    coreGui = game:GetService("CoreGui")
+    local _ = coreGui:GetChildren()
+end)
+
+local guiParent
+if ok and coreGui then
+    guiParent = coreGui
+else
+    guiParent = player:WaitForChild("PlayerGui")
+end
+
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "启用动画"
+screenGui.ResetOnSpawn = false
+screenGui.IgnoreGuiInset = true
+screenGui.Enabled = false
+screenGui.DisplayOrder = 2147483647
+screenGui.Parent = guiParent
+
+pcall(function()
+    screenGui.OnTopOfCoreBlur = true
+end)
+
+if syn and syn.protect_gui then
+    pcall(function()
+        syn.protect_gui(screenGui)
+    end)
+end
+
+local function makeLabel(name)
+    local l = Instance.new("ImageLabel")
+    l.Name = name
+    l.AnchorPoint = Vector2.new(0.5, 0.5)
+    l.Position = UDim2.new(0.5, 0, 0.5, 0)
+    l.Size = UDim2.new(1, 0, 1, 0)
+    l.BackgroundTransparency = 1
+    l.ScaleType = Enum.ScaleType.Stretch
+    l.Image = ""
+    l.Visible = true
+    l.ZIndex = 1
+    l.Parent = screenGui
+    return l
+end
+
+local labelA = makeLabel("FrameA")
+local labelB = makeLabel("FrameB")
+
+local loaded = false
+local validIDs = {}
+
+task.spawn(function()
+    local preloadObjects = {}
+    for _, id in ipairs(IMAGE_IDS) do
+        local img = Instance.new("ImageLabel")
+        img.Image = "rbxassetid://" .. id
+        img.Visible = false
+        img.Parent = screenGui
+        table.insert(preloadObjects, img)
+    end
+
+    local failedSet = {}
+    for _, obj in ipairs(preloadObjects) do
+        local success = pcall(function()
+            ContentProvider:PreloadAsync({obj})
+        end)
+        if not success then
+            failedSet[obj] = true
+        end
+    end
+
+    for _, obj in ipairs(preloadObjects) do
+        if not failedSet[obj] then
+            labelA.Image = obj.Image
+            labelA.ZIndex = 2
+            labelB.ZIndex = 1
+            for i = 1, 3 do
+                RunService.RenderStepped:Wait()
+            end
+            table.insert(validIDs, obj.Image:match("%d+"))
+        end
+    end
+
+    for _, obj in ipairs(preloadObjects) do
+        obj:Destroy()
+    end
+    labelA.Image = ""
+    labelA.ZIndex = 1
+    labelB.Image = ""
+    labelB.ZIndex = 1
+
+    if #validIDs == 0 then
+        validIDs = IMAGE_IDS
+    end
+
+    loaded = true
+end)
+
+local playing = false
+local playToken = 0
+
+local function stopPlayback()
+    playing = false
+    playToken = playToken + 1
+    screenGui.Enabled = false
+    labelA.Image = ""
+    labelB.Image = ""
+    labelA.ZIndex = 1
+    labelB.ZIndex = 1
+end
+
+local function playSequence()
+    if playing then return end
+    if not loaded then
+        repeat task.wait(0.02) until loaded
+    end
+    if #validIDs == 0 then
+        return
+    end
+
+    playing = true
+    playToken = playToken + 1
+    local myToken = playToken
+
+    screenGui.Enabled = true
+
+    local index = 1
+    local front = labelA
+    local back = labelB
+
+    front.Image = "rbxassetid://" .. validIDs[index]
+    front.ZIndex = 2
+    back.Image = ""
+    back.ZIndex = 1
+
+    local nextSwitch = os.clock() + FRAME_TIME
+
+    local conn
+    conn = RunService.RenderStepped:Connect(function()
+        if not playing or myToken ~= playToken then
+            conn:Disconnect()
+            return
+        end
+
+        local now = os.clock()
+        if now >= nextSwitch then
+            local nextIndex = index + 1
+            if nextIndex > #validIDs then
+                conn:Disconnect()
+                if playing and myToken == playToken then
+                    stopPlayback()
+                end
+                return
+            end
+
+            back.Image = "rbxassetid://" .. validIDs[nextIndex]
+            back.ZIndex = 3
+            front.ZIndex = 1
+
+            front, back = back, front
+
+            index = nextIndex
+            nextSwitch = nextSwitch + FRAME_TIME
+
+            if now - nextSwitch > FRAME_TIME * 2 then
+                nextSwitch = now + FRAME_TIME
+            end
+        end
+    end)
+end
+
+screenGui:GetPropertyChangedSignal("Enabled"):Connect(function()
+    if screenGui.Enabled then
+        if not playing then
+            task.spawn(playSequence)
+        end
+    else
+        if playing then
+            playing = false
+            playToken = playToken + 1
+            labelA.Image = ""
+            labelB.Image = ""
+            labelA.ZIndex = 1
+            labelB.ZIndex = 1
+        end
+    end
+end)
+
+_G.FrameAnimUI = {
+    Open = function() screenGui.Enabled = true end,
+    Close = function() screenGui.Enabled = false end,
+    Toggle = function() screenGui.Enabled = not screenGui.Enabled end,
+    IsPlaying = function() return playing end,
+    ScreenGui = screenGui,
+    ValidIDs = validIDs,
+}
