@@ -32,13 +32,13 @@ local function spawn4109(character)
 		return
 	end
 
-	local old = character:FindFirstChild("斯安维斯坦")
+	local old = character:FindFirstChild("斯安威斯坦")
 	if old then
 		old:Destroy()
 	end
 
 	local group = Instance.new("Model")
-	group.Name = "斯安维斯坦"
+	group.Name = "斯安威斯坦"
 	group.Parent = character
 
 	local locator = Instance.new("Part")
