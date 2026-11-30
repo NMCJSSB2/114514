@@ -64,7 +64,7 @@ end
 
 local visualImage = Instance.new("ImageLabel")
 visualImage.Name = "视觉"
-visualImage.Image = "rbxthumb://type=Asset&id=140279148667823&w=420&h=420"
+visualImage.Image = "rbxthumb://type=Asset&id=103371362252438&w=420&h=420"
 visualImage.AnchorPoint = Vector2.new(0.5, 0.5)
 visualImage.Position = UDim2.new(0.1, 0, 0.5, 0)
 visualImage.Size = UDim2.new(0, 200, 0, 200)
