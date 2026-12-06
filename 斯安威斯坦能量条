@@ -151,6 +151,7 @@ energyFrame.BackgroundTransparency = 1
 energyFrame.BorderSizePixel = 0
 energyFrame.Position = UDim2.new(1, 0, 0.5, 0)
 energyFrame.Size = energyBar.Size
+glitchValue.ClipsDescendants = true
 energyFrame.Parent = energyBar
 
 local energyImage = Instance.new("ImageLabel")
@@ -188,6 +189,7 @@ glitchValue.BackgroundTransparency = glitchBar.BackgroundTransparency
 glitchValue.BorderSizePixel = glitchBar.BorderSizePixel
 glitchValue.Position = UDim2.new(1, 0, 0.5, 0)
 glitchValue.Size = glitchBar.Size
+glitchValue.ClipsDescendants = true
 glitchValue.Parent = glitchBar
 
 local glitchImage = Instance.new("ImageLabel")
