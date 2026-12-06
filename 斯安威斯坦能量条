@@ -1,36 +1,57 @@
 local player = game.Players.LocalPlayer
 local CoreGui = game:GetService("CoreGui")
 local ContentProvider = game:GetService("ContentProvider")
+local Players = game:GetService("Players")
 
 local screenGui = Instance.new("ScreenGui")
-screenGui.Name = "能量条"
+screenGui.Name = "斯安威斯坦UI"
 screenGui.ScreenInsets = Enum.ScreenInsets.None
 screenGui.IgnoreGuiInset = true
 screenGui.DisplayOrder = 8
 screenGui.ResetOnSpawn = false
+screenGui.Enabled = false
 screenGui.Parent = CoreGui
+
+local aspectRatio = Instance.new("UIAspectRatioConstraint")
+aspectRatio.Parent = screenGui
+
+local cyberwareFrame = Instance.new("Frame")
+cyberwareFrame.Name = "义体UI"
+cyberwareFrame.BackgroundColor3 = Color3.new(0, 0, 0)
+cyberwareFrame.BackgroundTransparency = 1
+cyberwareFrame.BorderSizePixel = 0
+cyberwareFrame.Size = UDim2.new(1, 0, 1, 0)
+cyberwareFrame.Parent = screenGui
+
+local sandevistanFrame = Instance.new("Frame")
+sandevistanFrame.Name = "斯安威斯坦"
+sandevistanFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+sandevistanFrame.BackgroundColor3 = Color3.new(0, 0, 0)
+sandevistanFrame.BackgroundTransparency = 1
+sandevistanFrame.BorderSizePixel = 0
+sandevistanFrame.Position = UDim2.new(0.95, 0, 0.15, 0)
+sandevistanFrame.Size = UDim2.new(0.43, 0, 0.43, 0)
+sandevistanFrame.Parent = cyberwareFrame
 
 local mainImage = Instance.new("ImageLabel")
 mainImage.Name = "主"
 mainImage.Image = "rbxthumb://type=Asset&id=83005914784921&w=420&h=420"
 mainImage.AnchorPoint = Vector2.new(0.5, 0.5)
-mainImage.Position = UDim2.new(0.1, 0, 0.5, 0)
-mainImage.Size = UDim2.new(0, 200, 0, 200)
+mainImage.Position = UDim2.new(0.5, 0, 0.5, 0)
+mainImage.Size = UDim2.new(0, 150, 0, 150)
 mainImage.ZIndex = 3
 mainImage.BackgroundTransparency = 1
-mainImage.Visible = false
-mainImage.Parent = screenGui
+mainImage.Parent = sandevistanFrame
 
 local bottomImage = Instance.new("ImageLabel")
 bottomImage.Name = "底"
 bottomImage.AnchorPoint = Vector2.new(0.5, 0.5)
 bottomImage.BackgroundColor3 = Color3.new(1, 1, 1)
 bottomImage.BackgroundTransparency = 0
-bottomImage.Position = UDim2.new(0.1, 0, 0.54, 0)
-bottomImage.Size = UDim2.new(0, 20, 0, 100)
+bottomImage.Position = UDim2.new(0.5, 0, 0.55, 0)
+bottomImage.Size = UDim2.new(0, 15, 0, 85)
 bottomImage.ZIndex = 1
-bottomImage.Visible = false
-bottomImage.Parent = screenGui
+bottomImage.Parent = sandevistanFrame
 
 local uiGradient = Instance.new("UIGradient")
 uiGradient.Color = ColorSequence.new({
@@ -41,10 +62,10 @@ uiGradient.Rotation = -90
 uiGradient.Parent = bottomImage
 
 local dotData = {
-    { name = "1", posY = 0.45, color = Color3.fromRGB(0, 255, 50) },
-    { name = "2", posY = 0.5,  color = Color3.fromRGB(0, 255, 100) },
-    { name = "3", posY = 0.55, color = Color3.fromRGB(0, 255, 130) },
-    { name = "4", posY = 0.61, color = Color3.fromRGB(0, 255, 160) },
+    { name = "1", posY = 0.4, color = Color3.fromRGB(0, 255, 50) },
+    { name = "2", posY = 0.5, color = Color3.fromRGB(0, 255, 100) },
+    { name = "3", posY = 0.6, color = Color3.fromRGB(0, 255, 130) },
+    { name = "4", posY = 0.7, color = Color3.fromRGB(0, 255, 160) },
 }
 
 local dots = {}
@@ -52,36 +73,227 @@ for _, data in ipairs(dotData) do
     local dot = Instance.new("ImageLabel")
     dot.Name = data.name
     dot.AnchorPoint = Vector2.new(0.5, 0.5)
-    dot.Position = UDim2.new(0.1, 0, data.posY, 0)
-    dot.Size = UDim2.new(0, 20, 0, 20)
+    dot.Position = UDim2.new(0.5, 0, data.posY, 0)
+    dot.Size = UDim2.new(0, 15, 0, 15)
     dot.ZIndex = 2
     dot.BackgroundColor3 = data.color
     dot.BackgroundTransparency = 0
-    dot.Visible = false
-    dot.Parent = screenGui
+    dot.Parent = sandevistanFrame
     table.insert(dots, dot)
 end
 
 local visualImage = Instance.new("ImageLabel")
 visualImage.Name = "视觉"
-visualImage.Image = "rbxthumb://type=Asset&id=103371362252438&w=420&h=420"
+visualImage.Image = "rbxthumb://type=Asset&id=140279148667823&w=420&h=420"
 visualImage.AnchorPoint = Vector2.new(0.5, 0.5)
-visualImage.Position = UDim2.new(0.1, 0, 0.5, 0)
-visualImage.Size = UDim2.new(0, 200, 0, 200)
+visualImage.Position = UDim2.new(0.5, 0, 0.5, 0)
+visualImage.Size = UDim2.new(0, 150, 0, 150)
 visualImage.ZIndex = 0
 visualImage.BackgroundTransparency = 1
-visualImage.Visible = false
 visualImage.ImageTransparency = 1
-visualImage.Parent = screenGui
+visualImage.Parent = sandevistanFrame
+
+local avatarUI = Instance.new("Frame")
+avatarUI.Name = "头像UI"
+avatarUI.AnchorPoint = Vector2.new(0.5, 0.5)
+avatarUI.BackgroundTransparency = 1
+avatarUI.BorderSizePixel = 0
+avatarUI.Position = UDim2.new(0.7, 0, 0.06, 0)
+avatarUI.Size = UDim2.new(0, 40, 0, 40)
+avatarUI.Parent = cyberwareFrame
+
+local bottomColor = Instance.new("ImageLabel")
+bottomColor.Name = "底色"
+bottomColor.Image = "rbxthumb://type=Asset&id=111574004140335&w=420&h=420"
+bottomColor.AnchorPoint = Vector2.new(0.5, 0.5)
+bottomColor.Position = UDim2.new(0.5, 0, 0.5, 0)
+bottomColor.Size = UDim2.new(0, 40, 0, 40)
+bottomColor.ZIndex = 0
+bottomColor.BackgroundTransparency = 1
+bottomColor.Parent = avatarUI
+
+local borderImage = Instance.new("ImageLabel")
+borderImage.Name = "边框"
+borderImage.Image = "rbxthumb://type=Asset&id=95445640198196&w=420&h=420"
+borderImage.AnchorPoint = Vector2.new(0.5, 0.5)
+borderImage.Position = UDim2.new(0.5, 0, 0.5, 0)
+borderImage.Size = UDim2.new(0, 40, 0, 40)
+borderImage.ZIndex = 2
+borderImage.BackgroundTransparency = 1
+borderImage.Parent = avatarUI
+
+local avatarImage = Instance.new("ImageLabel")
+avatarImage.Name = "头像"
+avatarImage.AnchorPoint = Vector2.new(0.5, 0.5)
+avatarImage.Position = UDim2.new(0.5, 0, 0.5, 0)
+avatarImage.Size = UDim2.new(0, 33, 0, 33)
+avatarImage.ZIndex = 1
+avatarImage.BackgroundTransparency = 1
+avatarImage.Parent = avatarUI
+
+local avatarCorner = Instance.new("UICorner")
+avatarCorner.CornerRadius = UDim.new(0, 100)
+avatarCorner.Parent = avatarImage
+
+local energyBar = Instance.new("Frame")
+energyBar.Name = "能量条"
+energyBar.AnchorPoint = Vector2.new(1, 0.5)
+energyBar.BackgroundTransparency = 1
+energyBar.BorderSizePixel = 0
+energyBar.Position = UDim2.new(0.95, 0, 0.05, 0)
+energyBar.Size = UDim2.new(0, 265, 0, 20)
+energyBar.Parent = cyberwareFrame
+
+local energyFrame = Instance.new("Frame")
+energyFrame.Name = "能量"
+energyFrame.AnchorPoint = Vector2.new(1, 0.5)
+energyFrame.BackgroundTransparency = 1
+energyFrame.BorderSizePixel = 0
+energyFrame.Position = UDim2.new(1, 0, 0.5, 0)
+energyFrame.Size = energyBar.Size
+energyFrame.Parent = energyBar
+
+local energyImage = Instance.new("ImageLabel")
+energyImage.Name = "能量图像"
+energyImage.AnchorPoint = Vector2.new(1, 0.5)
+energyImage.Image = "rbxthumb://type=Asset&id=74185963365522&w=420&h=420"
+energyImage.Position = UDim2.new(1, 0, 0.5, 0)
+energyImage.Size = UDim2.new(0, 300, 0, 300)
+energyImage.BackgroundTransparency = 1
+energyImage.Parent = energyFrame
+
+local energyBorder = Instance.new("ImageLabel")
+energyBorder.Name = "边框"
+energyBorder.AnchorPoint = Vector2.new(1, 0.5)
+energyBorder.Image = "rbxthumb://type=Asset&id=121130023774252&w=420&h=420"
+energyBorder.Position = UDim2.new(1, 0, 0.5, 0)
+energyBorder.Size = UDim2.new(0, 300, 0, 300)
+energyBorder.ZIndex = 2
+energyBorder.BackgroundTransparency = 1
+energyBorder.Parent = energyBar
+
+local glitchBar = Instance.new("Frame")
+glitchBar.Name = "错乱条"
+glitchBar.AnchorPoint = Vector2.new(1, 0.5)
+glitchBar.BackgroundTransparency = 1
+glitchBar.BorderSizePixel = 0
+glitchBar.Position = UDim2.new(0.93, 0, 0.08, 0)
+glitchBar.Size = UDim2.new(0, 200, 0, 15)
+glitchBar.Parent = cyberwareFrame
+
+local glitchValue = Instance.new("Frame")
+glitchValue.Name = "错乱值"
+glitchValue.AnchorPoint = glitchBar.AnchorPoint
+glitchValue.BackgroundTransparency = glitchBar.BackgroundTransparency
+glitchValue.BorderSizePixel = glitchBar.BorderSizePixel
+glitchValue.Position = UDim2.new(1, 0, 0.5, 0)
+glitchValue.Size = glitchBar.Size
+glitchValue.Parent = glitchBar
+
+local glitchImage = Instance.new("ImageLabel")
+glitchImage.Name = "错乱图像"
+glitchImage.AnchorPoint = Vector2.new(1, 0.5)
+glitchImage.Image = "rbxthumb://type=Asset&id=118734431921762&w=420&h=420"
+glitchImage.Position = UDim2.new(1, 0, 0.5, 0)
+glitchImage.Size = UDim2.new(0, 200, 0, 200)
+glitchImage.BackgroundTransparency = 1
+glitchImage.Parent = glitchValue
+
+local glitchBorder = Instance.new("ImageLabel")
+glitchBorder.Name = "边框"
+glitchBorder.AnchorPoint = Vector2.new(1, 0.5)
+glitchBorder.Image = "rbxthumb://type=Asset&id=82125821702147&w=420&h=420"
+glitchBorder.Position = UDim2.new(1, 0, 0.5, 0)
+glitchBorder.Size = UDim2.new(0, 200, 0, 200)
+glitchBorder.ZIndex = 2
+glitchBorder.BackgroundTransparency = 1
+glitchBorder.Parent = glitchBar
+
+local textFrame = Instance.new("Frame")
+textFrame.Name = "文本"
+textFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+textFrame.BackgroundTransparency = 1
+textFrame.BorderSizePixel = 0
+textFrame.Position = UDim2.new(0.845, 0, 0.108, 0)
+textFrame.Size = UDim2.new(0, 200, 0, 30)
+textFrame.Parent = cyberwareFrame
+
+local timeLabel = Instance.new("TextLabel")
+timeLabel.Name = "时间"
+timeLabel.AnchorPoint = Vector2.new(0.5, 0.5)
+timeLabel.BackgroundTransparency = 1
+timeLabel.Position = UDim2.new(0.3, 0, 0.5, 0)
+timeLabel.Size = UDim2.new(0, 100, 0, 30)
+timeLabel.Font = Enum.Font.SciFi
+timeLabel.Text = "剩余时间:10"
+timeLabel.TextSize = 15
+timeLabel.TextColor3 = Color3.new(1, 1, 1)
+timeLabel.Parent = textFrame
+
+local timeGradient = Instance.new("UIGradient")
+timeGradient.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(0, 255, 0)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 255, 0))
+})
+timeGradient.Rotation = -90
+timeGradient.Parent = timeLabel
+
+local timeStroke = Instance.new("UIStroke")
+timeStroke.Color = Color3.new(1, 1, 1)
+timeStroke.Thickness = 0.3
+timeStroke.Parent = timeLabel
+
+local glitchLabel = Instance.new("TextLabel")
+glitchLabel.Name = "错乱"
+glitchLabel.AnchorPoint = Vector2.new(0.5, 0.5)
+glitchLabel.BackgroundTransparency = 1
+glitchLabel.Position = UDim2.new(0.7, 0, 0.5, 0)
+glitchLabel.Size = UDim2.new(0, 100, 0, 30)
+glitchLabel.Font = Enum.Font.SciFi
+glitchLabel.Text = "错乱值:100"
+glitchLabel.TextSize = 15
+glitchLabel.TextColor3 = Color3.new(1, 1, 1)
+glitchLabel.Parent = textFrame
+
+local glitchGradient = Instance.new("UIGradient")
+glitchGradient.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.new(0, 0, 0)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 0, 0))
+})
+glitchGradient.Rotation = -90
+glitchGradient.Parent = glitchLabel
+
+local glitchStroke = Instance.new("UIStroke")
+glitchStroke.Color = Color3.new(1, 1, 1)
+glitchStroke.Thickness = 0.3
+glitchStroke.Parent = glitchLabel
+
+task.spawn(function()
+    local userId = Players.LocalPlayer.UserId
+    local thumbType = Enum.ThumbnailType.AvatarBust
+    local thumbSize = Enum.ThumbnailSize.Size420x420
+    local content, isReady = Players:GetUserThumbnailAsync(userId, thumbType, thumbSize)
+    if isReady then
+        avatarImage.Image = content
+    else
+        avatarImage.Image = "rbxassetid://0"
+    end
+end)
 
 task.spawn(function()
     pcall(function()
-        ContentProvider:PreloadAsync({ mainImage, visualImage })
+        ContentProvider:PreloadAsync({
+            mainImage,
+            bottomImage,
+            visualImage,
+            bottomColor,
+            borderImage,
+            energyImage,
+            energyBorder,
+            glitchImage,
+            glitchBorder
+        })
     end)
-    mainImage.Visible = true
-    bottomImage.Visible = true
-    visualImage.Visible = true
-    for _, dot in ipairs(dots) do
-        dot.Visible = true
-    end
+    task.wait()
+    screenGui.Enabled = true
 end)
