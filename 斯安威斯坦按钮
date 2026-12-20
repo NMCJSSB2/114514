@@ -198,14 +198,18 @@ local function tweenLightColor(targetColor, duration)
     lightTween:Play()
 end
 
-local function getEnergyGui()
-    return CoreGui:FindFirstChild("能量条")
+local function getCyberwareRoot()
+    local sandevistanUI = CoreGui:FindFirstChild("斯安威斯坦UI")
+    if not sandevistanUI then return nil end
+    local cyberwareUI = sandevistanUI:FindFirstChild("义体UI")
+    if not cyberwareUI then return nil end
+    return cyberwareUI:FindFirstChild("斯安威斯坦")
 end
 
 local function setVisionTransparency(target)
-    local energyGui = getEnergyGui()
-    if not energyGui then return end
-    local vision = energyGui:FindFirstChild("视觉")
+    local root = getCyberwareRoot()
+    if not root then return end
+    local vision = root:FindFirstChild("视觉")
     if not vision then return end
     if visionTween then
         visionTween:Cancel()
@@ -218,9 +222,9 @@ end
 
 local function setEnergyLabelVisible(labelName, visible)
     if labelStates[labelName] == visible then return end
-    local energyGui = getEnergyGui()
-    if not energyGui then return end
-    local label = energyGui:FindFirstChild(labelName)
+    local root = getCyberwareRoot()
+    if not root then return end
+    local label = root:FindFirstChild(labelName)
     if label then
         label.Visible = visible
         labelStates[labelName] = visible
@@ -228,8 +232,8 @@ local function setEnergyLabelVisible(labelName, visible)
 end
 
 local function updateEnergyLabels()
-    local energyGui = getEnergyGui()
-    if not energyGui then return end
+    local root = getCyberwareRoot()
+    if not root then return end
 
     if isToggled then
         setEnergyLabelVisible("1", consumedTime < 2.5)
