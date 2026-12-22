@@ -50,6 +50,72 @@ local rechargedTime = 0
 
 local labelStates = { ["1"] = nil, ["2"] = nil, ["3"] = nil, ["4"] = nil }
 
+local BAR_MAX_WIDTH = 265
+local BAR_MIN_WIDTH = 35
+local BAR_HEIGHT = 20
+
+local enableAnimConnection = nil
+local pendingTurnOn = false
+local pendingWasFull = false
+
+local rechargeCooldownUntil = 0
+local RECHARGE_COOLDOWN = 0.5
+
+local depletedCooldownUntil = 0
+local DEPLETED_COOLDOWN = 5
+local RECHARGE_DURATION = 10
+local rechargeRate = MAX_ENERGY / RECHARGE_DURATION
+
+local BASE_BOOST = 15
+local BOOST_PER_STAGE = 3
+local MIN_BOOST = 3
+local currentBoost = BASE_BOOST
+local boostConnection = nil
+
+local MADNESS_MAX = 200
+local MADNESS_ADD = 50
+local MADNESS_ADD_DURATION = 0.1
+local MADNESS_DECAY_RATE = 1
+
+local madnessValue = 0
+local madnessDisplay = 0
+local madnessAddStart = -math.huge
+local madnessAddFrom = 0
+local madnessAddTo = 0
+local lastMadnessApplied = -1
+local lastMadnessLabelValue = -1
+
+local turnOffCooldownUntil = 0
+local TURN_OFF_COOLDOWN = 1
+
+local function startBoost()
+    if boostConnection then return end
+    boostConnection = RunService.RenderStepped:Connect(function(dt)
+        local character = LocalPlayer.Character
+        if not character then return end
+
+        local rootPart = character:FindFirstChild("HumanoidRootPart")
+        local humanoid = character:FindFirstChild("Humanoid")
+        if not rootPart or not humanoid then return end
+
+        local velocity = rootPart.AssemblyLinearVelocity
+        local horizontalVel = Vector3.new(velocity.X, 0, velocity.Z)
+
+        if horizontalVel.Magnitude > 0.5 then
+            local moveDirection = horizontalVel.Unit
+            local offset = moveDirection * (currentBoost * dt)
+            rootPart.CFrame = rootPart.CFrame + offset
+        end
+    end)
+end
+
+local function stopBoost()
+    if boostConnection then
+        boostConnection:Disconnect()
+        boostConnection = nil
+    end
+end
+
 local function updateButtonIcon()
     ToggleButton.Image = isToggled and ICON_ON or ICON_OFF
 end
@@ -171,10 +237,14 @@ local function setAfterimageGui(enabled)
     end
 end
 
+local function getEnableAnimationGui()
+    return CoreGui:FindFirstChild("启用动画")
+end
+
 local function setEnableAnimationGui(enabled)
-    local enableAnimGui = CoreGui:FindFirstChild("启用动画")
-    if enableAnimGui then
-        enableAnimGui.Enabled = enabled
+    local gui = getEnableAnimationGui()
+    if gui then
+        gui.Enabled = enabled
     end
 end
 
@@ -198,12 +268,103 @@ local function tweenLightColor(targetColor, duration)
     lightTween:Play()
 end
 
-local function getCyberwareRoot()
+local function getCyberwareUI()
     local sandevistanUI = CoreGui:FindFirstChild("斯安威斯坦UI")
     if not sandevistanUI then return nil end
-    local cyberwareUI = sandevistanUI:FindFirstChild("义体UI")
+    return sandevistanUI:FindFirstChild("义体UI")
+end
+
+local function getCyberwareRoot()
+    local cyberwareUI = getCyberwareUI()
     if not cyberwareUI then return nil end
     return cyberwareUI:FindFirstChild("斯安威斯坦")
+end
+
+local function getTimeLabel()
+    local cyberwareUI = getCyberwareUI()
+    if not cyberwareUI then return nil end
+    local textFrame = cyberwareUI:FindFirstChild("文本")
+    if not textFrame then return nil end
+    return textFrame:FindFirstChild("时间")
+end
+
+local function updateTimeLabel()
+    local label = getTimeLabel()
+    if not label then return end
+    local remaining = math.max(energy, 0)
+    label.Text = string.format("剩余时间:%.2f", remaining)
+end
+
+local function getMadnessLabel()
+    local cyberwareUI = getCyberwareUI()
+    if not cyberwareUI then return nil end
+    local textFrame = cyberwareUI:FindFirstChild("文本")
+    if not textFrame then return nil end
+    return textFrame:FindFirstChild("错乱")
+end
+
+local function updateMadnessLabel()
+    local label = getMadnessLabel()
+    if not label then return end
+    local shown = math.floor(madnessDisplay / 2 + 0.5)
+    if shown ~= lastMadnessLabelValue then
+        lastMadnessLabelValue = shown
+        label.Text = "错乱值:" .. shown
+    end
+end
+
+local function getEnergyBarFrame()
+    local cyberwareUI = getCyberwareUI()
+    if not cyberwareUI then return nil end
+    local energyBar = cyberwareUI:FindFirstChild("能量条")
+    if not energyBar then return nil end
+    return energyBar:FindFirstChild("能量")
+end
+
+local function updateEnergyBarSize()
+    local bar = getEnergyBarFrame()
+    if not bar then return end
+    local ratio = math.clamp(energy / MAX_ENERGY, 0, 1)
+    local width = BAR_MIN_WIDTH + (BAR_MAX_WIDTH - BAR_MIN_WIDTH) * ratio
+    bar.Size = UDim2.new(0, width, 0, BAR_HEIGHT)
+end
+
+local function getMadnessBar()
+    local cyberwareUI = getCyberwareUI()
+    if not cyberwareUI then return nil end
+    local madnessBar = cyberwareUI:FindFirstChild("错乱条")
+    if not madnessBar then return nil end
+    return madnessBar:FindFirstChild("错乱值")
+end
+
+local function updateMadnessBar()
+    local bar = getMadnessBar()
+    if bar and math.abs(madnessDisplay - lastMadnessApplied) > 0.01 then
+        lastMadnessApplied = madnessDisplay
+        bar.Size = UDim2.new(0, madnessDisplay, 0, 15)
+    end
+    updateMadnessLabel()
+end
+
+local function addMadness()
+    local newValue = math.min(madnessValue + MADNESS_ADD, MADNESS_MAX)
+    madnessAddFrom = madnessDisplay
+    madnessAddTo = newValue
+    madnessValue = newValue
+    madnessAddStart = tick()
+end
+
+local function resetMadnessBar()
+    madnessValue = 0
+    madnessDisplay = 0
+    madnessAddStart = -math.huge
+    lastMadnessApplied = 0
+    lastMadnessLabelValue = -1
+    local bar = getMadnessBar()
+    if bar then
+        bar.Size = UDim2.new(0, 0, 0, 15)
+    end
+    updateMadnessLabel()
 end
 
 local function setVisionTransparency(target)
@@ -259,6 +420,9 @@ local function updateEnergyLabels()
         setEnergyLabelVisible("3", true)
         setEnergyLabelVisible("4", true)
     end
+
+    updateTimeLabel()
+    updateEnergyBarSize()
 end
 
 local function playToggleEffect(isOpening)
@@ -290,6 +454,14 @@ local function stopEnergyHeartbeat()
     end
 end
 
+local function cleanupEnableAnimWatcher()
+    if enableAnimConnection then
+        enableAnimConnection:Disconnect()
+        enableAnimConnection = nil
+    end
+    pendingTurnOn = false
+end
+
 local function startEnergyHeartbeat()
     stopEnergyHeartbeat()
     local lastTick = tick()
@@ -314,18 +486,30 @@ local function startEnergyHeartbeat()
                     stopLoopSound()
                     setAfterimageGui(false)
                     setEnableAnimationGui(false)
+                    stopBoost()
                     tweenLightColor(Color3.fromRGB(0, 0, 0), 0.5)
                     setVisionTransparency(1)
                     updateButtonIcon()
                 end
+                addMadness()
                 forcedRecharge = true
                 isRecharging = true
                 rechargedTime = 0
+                depletedCooldownUntil = now + DEPLETED_COOLDOWN
+                rechargeCooldownUntil = 0
                 startEnergyHeartbeat()
             end
         elseif isRecharging then
-            energy = energy + dt
-            rechargedTime = rechargedTime + dt
+            local canRecharge = false
+            if forcedRecharge then
+                canRecharge = now >= depletedCooldownUntil
+            else
+                canRecharge = now >= rechargeCooldownUntil
+            end
+            if canRecharge then
+                energy = energy + dt * rechargeRate
+                rechargedTime = rechargedTime + dt
+            end
             if energy >= MAX_ENERGY then
                 energy = MAX_ENERGY
                 rechargedTime = MAX_ENERGY
@@ -339,6 +523,20 @@ local function startEnergyHeartbeat()
     end)
 end
 
+local function applyTurnOnVisuals(wasFull)
+    startEnergyHeartbeat()
+    playToggleEffect(true)
+    startLoopSound()
+    setAfterimageGui(true)
+    startBoost()
+    tweenLightColor(Color3.fromRGB(0, 255, 100), 0.5)
+    setVisionTransparency(0)
+    updateButtonIcon()
+    updateTimeLabel()
+    updateEnergyBarSize()
+    turnOffCooldownUntil = tick() + TURN_OFF_COOLDOWN
+end
+
 local function turnOn()
     if isRecharging and forcedRecharge then return end
     if energy <= 0 then return end
@@ -347,35 +545,65 @@ local function turnOn()
     isRecharging = false
     forcedRecharge = false
     consumedTime = MAX_ENERGY - energy
-    startEnergyHeartbeat()
+    turnOffCooldownUntil = math.huge
+
     playSound(SOUND_ON, true, nil)
-    playToggleEffect(true)
-    startLoopSound()
-    setAfterimageGui(true)
+
     if wasFull then
         setEnableAnimationGui(true)
     end
-    tweenLightColor(Color3.fromRGB(0, 255, 100), 0.5)
-    setVisionTransparency(0)
+
+    pendingTurnOn = true
+    pendingWasFull = wasFull
+
+    local gui = getEnableAnimationGui()
+    if gui and gui.Enabled then
+        if enableAnimConnection then
+            enableAnimConnection:Disconnect()
+        end
+        enableAnimConnection = gui:GetPropertyChangedSignal("Enabled"):Connect(function()
+            if not gui.Enabled and pendingTurnOn then
+                pendingTurnOn = false
+                if enableAnimConnection then
+                    enableAnimConnection:Disconnect()
+                    enableAnimConnection = nil
+                end
+                if isToggled then
+                    applyTurnOnVisuals(pendingWasFull)
+                end
+            end
+        end)
+    else
+        if isToggled then
+            applyTurnOnVisuals(wasFull)
+        end
+    end
+
     updateButtonIcon()
 end
 
 local function turnOff()
     if not isToggled then return end
+    if tick() < turnOffCooldownUntil then return end
     isToggled = false
+    cleanupEnableAnimWatcher()
     stopOnSound()
     playSound(SOUND_OFF, false, 0.25)
     playToggleEffect(false)
     stopLoopSound()
     setAfterimageGui(false)
     setEnableAnimationGui(false)
+    stopBoost()
     tweenLightColor(Color3.fromRGB(0, 0, 0), 0.5)
     setVisionTransparency(1)
     updateButtonIcon()
+    updateTimeLabel()
+    updateEnergyBarSize()
     if energy < MAX_ENERGY then
         forcedRecharge = false
         isRecharging = true
         rechargedTime = MAX_ENERGY - energy
+        rechargeCooldownUntil = tick() + RECHARGE_COOLDOWN
         startEnergyHeartbeat()
     end
 end
@@ -388,11 +616,38 @@ ToggleButton.MouseButton1Click:Connect(function()
     if isToggled then
         turnOff()
     else
-        if energy > 0 then
+        if energy > 0 and not (isRecharging and forcedRecharge) then
             turnOn()
         end
     end
 end)
 
+RunService.RenderStepped:Connect(function(dt)
+    local now = tick()
+
+    local animGui = getEnableAnimationGui()
+    local animPlaying = animGui and animGui.Enabled
+
+    if not forcedRecharge and not animPlaying and madnessValue > 0 then
+        madnessValue = math.max(madnessValue - dt * MADNESS_DECAY_RATE, 0)
+    end
+
+    local stage = math.ceil(madnessValue / MADNESS_ADD)
+    currentBoost = math.max(BASE_BOOST - stage * BOOST_PER_STAGE, MIN_BOOST)
+
+    local elapsed = now - madnessAddStart
+    if elapsed < MADNESS_ADD_DURATION then
+        local alpha = elapsed / MADNESS_ADD_DURATION
+        madnessDisplay = madnessAddFrom + (madnessAddTo - madnessAddFrom) * alpha
+    else
+        madnessDisplay = madnessValue
+    end
+
+    updateMadnessBar()
+end)
+
 updateButtonIcon()
 updateEnergyLabels()
+updateTimeLabel()
+updateEnergyBarSize()
+resetMadnessBar()
