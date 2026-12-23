@@ -1,15 +1,17 @@
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local Lighting = game:GetService("Lighting")
+local CoreGui = game:GetService("CoreGui")
 
 local player = Players.LocalPlayer
-local playerGui = player:WaitForChild("PlayerGui")
 
 local gui = Instance.new("ScreenGui")
 gui.Name = "DeathEffect"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
-gui.Parent = playerGui
+gui.ScreenInsets = Enum.ScreenInsets.None
+gui.DisplayOrder = 2147483647
+gui.Parent = CoreGui
 
 local screen = Instance.new("Frame")
 screen.Parent = gui
