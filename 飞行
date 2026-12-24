@@ -1,0 +1,426 @@
+local CoreGui = game:GetService("CoreGui")
+local RunService = game:GetService("RunService")
+local Players = game:GetService("Players")
+
+local player = Players.LocalPlayer
+
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "控制按钮UI"
+screenGui.ScreenInsets = Enum.ScreenInsets.None
+screenGui.IgnoreGuiInset = true
+screenGui.ResetOnSpawn = false
+screenGui.DisplayOrder = 1
+screenGui.Parent = CoreGui
+
+local function makeButton(name, pos, normalImage, pressedImage)
+	local btn = Instance.new("ImageButton")
+	btn.Name = name
+	btn.AnchorPoint = Vector2.new(0.5, 0.5)
+	btn.Position = pos
+	btn.Size = UDim2.new(0.11, 0, 0.11, 0)
+	btn.BackgroundTransparency = 1
+	btn.Image = normalImage
+	btn.PressedImage = pressedImage
+	btn.ImageTransparency = 0.5
+	btn.Parent = screenGui
+
+	local aspect = Instance.new("UIAspectRatioConstraint")
+	aspect.Parent = btn
+
+	return btn
+end
+
+local toggleBtn = makeButton(
+	"开关",
+	UDim2.new(0.9, 0, 0.15, 0),
+	"rbxthumb://type=Asset&id=118239944829099&w=420&h=420",
+	"rbxthumb://type=Asset&id=80170160049027&w=420&h=420"
+)
+
+local upBtn = makeButton(
+	"上",
+	UDim2.new(0.8, 0, 0.6, -10),
+	"rbxthumb://type=Asset&id=80528509358862&w=420&h=420",
+	"rbxthumb://type=Asset&id=106345248201583&w=420&h=420"
+)
+
+local downBtn = makeButton(
+	"下",
+	UDim2.new(0.8, 0, 0.7, 0),
+	"rbxthumb://type=Asset&id=140462816017195&w=420&h=420",
+	"rbxthumb://type=Asset&id=136965920664623&w=420&h=420"
+)
+
+local enabled = false
+local footBlock = nil
+local headBlock = nil
+local followConnection = nil
+
+local moveUp = false
+local moveDown = false
+local moveConnection = nil
+local flyActive = false
+
+local speedConnection = nil
+local lockConnection = nil
+local rootLockConnection = nil
+local lockY = 0
+local lockX = 0
+local lockZ = 0
+
+local FOOT_OFFSET = 2.5
+local HEAD_OFFSET = 1.5
+local FOOT_CHECK = 1.5
+local HEAD_CHECK = 1
+
+local function setSubButtonsVisible(state)
+	enabled = state
+	upBtn.Visible = state
+	downBtn.Visible = state
+end
+
+setSubButtonsVisible(false)
+
+local function stopFollowing()
+	if followConnection then
+		followConnection:Disconnect()
+		followConnection = nil
+	end
+	if footBlock then
+		footBlock:Destroy()
+		footBlock = nil
+	end
+	if headBlock then
+		headBlock:Destroy()
+		headBlock = nil
+	end
+end
+
+local function startFollowing()
+	stopFollowing()
+
+	local character = player.Character
+	if not character then
+		return
+	end
+
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if not root then
+		return
+	end
+
+	footBlock = Instance.new("Part")
+	footBlock.Name = "FootBlock"
+	footBlock.Size = Vector3.new(0.1, 1, 0.1)
+	footBlock.Anchored = true
+	footBlock.CanCollide = true
+	footBlock.Transparency = 1
+	footBlock.Material = Enum.Material.Neon
+	footBlock.Color = Color3.fromRGB(0, 255, 100)
+	footBlock.Parent = workspace
+
+	headBlock = Instance.new("Part")
+	headBlock.Name = "HeadBlock"
+	headBlock.Size = Vector3.new(0.1, 1, 0.1)
+	headBlock.Anchored = true
+	headBlock.CanCollide = true
+	headBlock.Transparency = 1
+	headBlock.Material = Enum.Material.Neon
+	headBlock.Color = Color3.fromRGB(0, 255, 100)
+	headBlock.Parent = workspace
+
+	local function updatePosition()
+		if not root or not root.Parent then
+			return
+		end
+		if footBlock then
+			footBlock.CFrame = CFrame.new(root.Position - Vector3.new(0, root.Size.Y / 2 + FOOT_OFFSET, 0))
+		end
+		if headBlock then
+			headBlock.CFrame = CFrame.new(root.Position + Vector3.new(0, root.Size.Y / 2 + HEAD_OFFSET, 0))
+		end
+	end
+
+	updatePosition()
+
+	followConnection = RunService.RenderStepped:Connect(updatePosition)
+end
+
+local function stopLock()
+	if lockConnection then
+		lockConnection:Disconnect()
+		lockConnection = nil
+	end
+end
+
+local function stopRootLock()
+	if rootLockConnection then
+		rootLockConnection:Disconnect()
+		rootLockConnection = nil
+	end
+end
+
+local function checkSpace(targetPos, character)
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+
+	local ignore = {character}
+	if footBlock then
+		table.insert(ignore, footBlock)
+	end
+	if headBlock then
+		table.insert(ignore, headBlock)
+	end
+	params.FilterDescendantsInstances = ignore
+
+	local parts = workspace:GetPartBoundsInBox(
+		CFrame.new(targetPos),
+		Vector3.new(2, 1, 2),
+		params
+	)
+
+	for _, part in ipairs(parts) do
+		if part.CanCollide
+			and not part:IsDescendantOf(character)
+			and part ~= footBlock
+			and part ~= headBlock then
+			return true
+		end
+	end
+	return false
+end
+
+local function hasWallAbove(root, character)
+	local target = root.Position + Vector3.new(0, root.Size.Y / 2 + HEAD_CHECK, 0)
+	return checkSpace(target, character)
+end
+
+local function hasWallBelow(root, character)
+	local target = root.Position - Vector3.new(0, root.Size.Y / 2 + FOOT_CHECK, 0)
+	return checkSpace(target, character)
+end
+
+local function startLock()
+	stopLock()
+	local character = player.Character
+	if not character then
+		return
+	end
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if not root then
+		return
+	end
+
+	lockY = root.Position.Y
+	lockX = root.Position.X
+	lockZ = root.Position.Z
+
+	lockConnection = RunService.RenderStepped:Connect(function()
+		if not enabled then
+			return
+		end
+		local char = player.Character
+		if not char then
+			return
+		end
+		local r = char:FindFirstChild("HumanoidRootPart")
+		if not r then
+			return
+		end
+
+		local rot = r.CFrame - r.Position
+		r.CFrame = CFrame.new(r.Position.X, lockY, r.Position.Z) * rot
+	end)
+end
+
+local function startRootLock()
+	stopRootLock()
+	local character = player.Character
+	if not character then
+		return
+	end
+	local root = character:FindFirstChild("HumanoidRootPart")
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if not root or not humanoid then
+		return
+	end
+
+	lockX = root.Position.X
+	lockZ = root.Position.Z
+
+	rootLockConnection = RunService.RenderStepped:Connect(function(dt)
+		if not enabled then
+			return
+		end
+		local char = player.Character
+		if not char then
+			return
+		end
+		local r = char:FindFirstChild("HumanoidRootPart")
+		local hum = char:FindFirstChildOfClass("Humanoid")
+		if not r or not hum then
+			return
+		end
+
+		local moveDir = hum.MoveDirection
+		if moveDir.Magnitude > 0.01 then
+			lockX = r.Position.X
+			lockZ = r.Position.Z
+		else
+			local rot = r.CFrame - r.Position
+			r.CFrame = CFrame.new(lockX, r.Position.Y, lockZ) * rot
+		end
+	end)
+end
+
+local function beginFly()
+	if flyActive then
+		return
+	end
+	flyActive = true
+end
+
+local function endFly()
+	flyActive = false
+end
+
+local function applyVerticalMove(dt)
+	if not enabled or not flyActive then
+		return
+	end
+
+	local character = player.Character
+	if not character then
+		return
+	end
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if not root then
+		return
+	end
+
+	local delta = 0
+
+	if moveUp then
+		if not hasWallAbove(root, character) then
+			delta = delta + 0.5
+		end
+	end
+	if moveDown then
+		if not hasWallBelow(root, character) then
+			delta = delta - 0.5
+		end
+	end
+	if delta == 0 then
+		return
+	end
+
+	local alpha = math.clamp(dt * 60, 0, 1)
+	lockY = lockY + delta * alpha
+end
+
+local function startMoveLoop()
+	if moveConnection then
+		return
+	end
+	beginFly()
+	moveConnection = RunService.RenderStepped:Connect(function(dt)
+		if moveUp or moveDown then
+			applyVerticalMove(dt)
+		else
+			endFly()
+			stopMoveLoop()
+		end
+	end)
+end
+
+local function stopMoveLoop()
+	if moveConnection then
+		moveConnection:Disconnect()
+		moveConnection = nil
+	end
+	endFly()
+end
+
+local function startSpeedBoost()
+	if speedConnection then
+		return
+	end
+	speedConnection = RunService.RenderStepped:Connect(function(dt)
+		if not enabled then
+			return
+		end
+		local character = player.Character
+		if not character then
+			return
+		end
+		local root = character:FindFirstChild("HumanoidRootPart")
+		if not root then
+			return
+		end
+
+		local velocity = root.AssemblyLinearVelocity
+		local horiz = Vector3.new(velocity.X, 0, velocity.Z)
+		if horiz.Magnitude < 0.1 then
+			return
+		end
+
+		local boosted = horiz.Unit * (horiz.Magnitude + 10)
+		root.CFrame = root.CFrame + boosted * dt
+	end)
+end
+
+local function stopSpeedBoost()
+	if speedConnection then
+		speedConnection:Disconnect()
+		speedConnection = nil
+	end
+end
+
+upBtn.MouseButton1Down:Connect(function()
+	if not enabled then
+		return
+	end
+	moveUp = true
+	startMoveLoop()
+end)
+
+upBtn.MouseButton1Up:Connect(function()
+	moveUp = false
+	if not moveDown then
+		stopMoveLoop()
+	end
+end)
+
+downBtn.MouseButton1Down:Connect(function()
+	if not enabled then
+		return
+	end
+	moveDown = true
+	startMoveLoop()
+end)
+
+downBtn.MouseButton1Up:Connect(function()
+	moveDown = false
+	if not moveUp then
+		stopMoveLoop()
+	end
+end)
+
+toggleBtn.MouseButton1Click:Connect(function()
+	setSubButtonsVisible(not enabled)
+
+	if enabled then
+		startFollowing()
+		startLock()
+		startRootLock()
+		startSpeedBoost()
+	else
+		stopFollowing()
+		stopLock()
+		stopRootLock()
+		stopSpeedBoost()
+		moveUp = false
+		moveDown = false
+		stopMoveLoop()
+	end
+end)
