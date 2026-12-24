@@ -113,7 +113,7 @@ local function spawn4109(character)
 	light.MeshId = "rbxassetid://140712585740755"
 	light.Size = Vector3.new(1, 1, 1)
 	light.CFrame =
-		CFrame.new(0, 0.147, -0.52) *
+		CFrame.new(0, 0.146, -0.523) *
 		CFrame.Angles(
 			math.rad(180),
 			math.rad(0),
