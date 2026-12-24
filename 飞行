@@ -5,7 +5,7 @@ local Players = game:GetService("Players")
 local player = Players.LocalPlayer
 
 local screenGui = Instance.new("ScreenGui")
-screenGui.Name = "控制按钮UI"
+screenGui.Name = "UI"
 screenGui.ScreenInsets = Enum.ScreenInsets.None
 screenGui.IgnoreGuiInset = true
 screenGui.ResetOnSpawn = false
